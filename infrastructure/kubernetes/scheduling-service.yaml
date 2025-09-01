@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduling-service
+  namespace: timebox
+  labels:
+    app: scheduling-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: scheduling-service
+  template:
+    metadata:
+      labels:
+        app: scheduling-service
+        tier: backend
+    spec:
+      containers:
+      - name: scheduling-service
+        image: timebox/scheduling-service:latest
+        ports:
+        - containerPort: 5001
+        env:
+        - name: FLASK_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: FLASK_ENV
+        - name: DATABASE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: DATABASE_URL
+        - name: USERS_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: USERS_API_URL
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: timebox-secrets
+              key: JWT_SECRET_KEY
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/schedules/health
+            port: 5001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /api/v1/schedules/health
+            port: 5001
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: scheduling-storage
+          mountPath: /app/src/database
+      volumes:
+      - name: scheduling-storage
+        persistentVolumeClaim:
+          claimName: scheduling-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scheduling-service
+  namespace: timebox
+  labels:
+    app: scheduling-service
+spec:
+  selector:
+    app: scheduling-service
+  ports:
+  - protocol: TCP
+    port: 5001
+    targetPort: 5001
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scheduling-pvc
+  namespace: timebox
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+

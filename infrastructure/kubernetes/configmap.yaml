@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: timebox-config
+  namespace: timebox
+data:
+  # Database configuration
+  DATABASE_URL: "sqlite:///src/database/app.db"
+  
+  # Flask configuration
+  FLASK_ENV: "production"
+  
+  # API URLs for inter-service communication
+  USERS_API_URL: "http://users-service:5000/api/v1"
+  SCHEDULING_API_URL: "http://scheduling-service:5001/api/v1"
+  PAYMENTS_API_URL: "http://payments-service:5002/api/v1"
+  NOTIFICATIONS_API_URL: "http://notifications-service:5003/api/v1"
+  CHATBOT_API_URL: "http://chatbot-service:5004/api/v1"
+  
+  # Frontend configuration
+  REACT_APP_API_URL: "http://api.timebox.local"
+  NODE_ENV: "production"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: timebox-secrets
+  namespace: timebox
+type: Opaque
+data:
+  # Base64 encoded secrets
+  # To encode: echo -n "your-secret" | base64
+  OPENAI_API_KEY: c2stcHJvai05UGpfdDA4MGxiRlI5akNsR0w5d09TSWwySTJJaG1fenp3eHVzR2NDM1djRjEtM1hvcG1LLVBnNXZRVzhCQXJrX1Q0UHJiNnFaMFRUM0JsYmtGSkIwLThVRGZ1YkRQdTNWbTFlLXZHUWJ1ZU91VFc4Y3VuaUN6NTMtcnN2bkhkU0hlTUFsUFBQOXJvU0gyZ3FDYmdxUElzQXE3OEE=
+  OPENAI_API_BASE: aHR0cHM6Ly9hcGkub3BlbmFpLmNvbS92MQ==
+  JWT_SECRET_KEY: dGltZWJveC1qd3Qtc2VjcmV0LWtleS0yMDI1
+

@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot-service
+  namespace: timebox
+  labels:
+    app: chatbot-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: chatbot-service
+  template:
+    metadata:
+      labels:
+        app: chatbot-service
+        tier: backend
+    spec:
+      containers:
+      - name: chatbot-service
+        image: timebox/chatbot-service:latest
+        ports:
+        - containerPort: 5004
+        env:
+        - name: FLASK_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: FLASK_ENV
+        - name: DATABASE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: DATABASE_URL
+        - name: USERS_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: USERS_API_URL
+        - name: SCHEDULING_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: SCHEDULING_API_URL
+        - name: NOTIFICATIONS_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: NOTIFICATIONS_API_URL
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: timebox-secrets
+              key: OPENAI_API_KEY
+        - name: OPENAI_API_BASE
+          valueFrom:
+            secretKeyRef:
+              name: timebox-secrets
+              key: OPENAI_API_BASE
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: timebox-secrets
+              key: JWT_SECRET_KEY
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "400m"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/chat/health
+            port: 5004
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /api/v1/chat/health
+            port: 5004
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: chatbot-storage
+          mountPath: /app/src/database
+      volumes:
+      - name: chatbot-storage
+        persistentVolumeClaim:
+          claimName: chatbot-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chatbot-service
+  namespace: timebox
+  labels:
+    app: chatbot-service
+spec:
+  selector:
+    app: chatbot-service
+  ports:
+  - protocol: TCP
+    port: 5004
+    targetPort: 5004
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chatbot-pvc
+  namespace: timebox
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+

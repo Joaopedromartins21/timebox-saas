@@ -1,0 +1,125 @@
+version: '3.8'
+
+services:
+  # Users Service
+  users-service:
+    build: ./microservices/users-service
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///src/database/app.db
+    volumes:
+      - ./microservices/users-service/src/database:/app/src/database
+    networks:
+      - timebox-network
+
+  # Scheduling Service
+  scheduling-service:
+    build: ./microservices/scheduling-service
+    ports:
+      - "5001:5001"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///src/database/app.db
+    volumes:
+      - ./microservices/scheduling-service/src/database:/app/src/database
+    networks:
+      - timebox-network
+    depends_on:
+      - users-service
+
+  # Payments Service
+  payments-service:
+    build: ./microservices/payments-service
+    ports:
+      - "5002:5002"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///src/database/app.db
+    volumes:
+      - ./microservices/payments-service/src/database:/app/src/database
+    networks:
+      - timebox-network
+    depends_on:
+      - users-service
+
+  # Notifications Service
+  notifications-service:
+    build: ./microservices/notifications-service
+    ports:
+      - "5003:5003"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///src/database/app.db
+    volumes:
+      - ./microservices/notifications-service/src/database:/app/src/database
+    networks:
+      - timebox-network
+
+  # Chatbot Service
+  chatbot-service:
+    build: ./microservices/chatbot-service
+    ports:
+      - "5004:5004"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///src/database/app.db
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_API_BASE=${OPENAI_API_BASE}
+    volumes:
+      - ./microservices/chatbot-service/src/database:/app/src/database
+    networks:
+      - timebox-network
+    depends_on:
+      - users-service
+      - scheduling-service
+      - notifications-service
+
+  # Frontend (React)
+  frontend:
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - REACT_APP_API_URL=http://localhost
+    networks:
+      - timebox-network
+    depends_on:
+      - users-service
+      - scheduling-service
+      - payments-service
+      - notifications-service
+      - chatbot-service
+
+  # Nginx Load Balancer (Optional)
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf
+    networks:
+      - timebox-network
+    depends_on:
+      - frontend
+      - users-service
+      - scheduling-service
+      - payments-service
+      - notifications-service
+      - chatbot-service
+
+networks:
+  timebox-network:
+    driver: bridge
+
+volumes:
+  users-db:
+  scheduling-db:
+  payments-db:
+  notifications-db:
+  chatbot-db:
+

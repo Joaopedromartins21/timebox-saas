@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-service
+  namespace: timebox
+  labels:
+    app: payments-service
+    tier: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: payments-service
+  template:
+    metadata:
+      labels:
+        app: payments-service
+        tier: backend
+    spec:
+      containers:
+      - name: payments-service
+        image: timebox/payments-service:latest
+        ports:
+        - containerPort: 5002
+        env:
+        - name: FLASK_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: FLASK_ENV
+        - name: DATABASE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: DATABASE_URL
+        - name: USERS_API_URL
+          valueFrom:
+            configMapKeyRef:
+              name: timebox-config
+              key: USERS_API_URL
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: timebox-secrets
+              key: JWT_SECRET_KEY
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/payments/health
+            port: 5002
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /api/v1/payments/health
+            port: 5002
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: payments-storage
+          mountPath: /app/src/database
+      volumes:
+      - name: payments-storage
+        persistentVolumeClaim:
+          claimName: payments-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments-service
+  namespace: timebox
+  labels:
+    app: payments-service
+spec:
+  selector:
+    app: payments-service
+  ports:
+  - protocol: TCP
+    port: 5002
+    targetPort: 5002
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: payments-pvc
+  namespace: timebox
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
